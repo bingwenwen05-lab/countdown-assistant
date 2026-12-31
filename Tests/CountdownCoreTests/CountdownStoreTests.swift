@@ -231,8 +231,10 @@ final class CountdownStoreTests: XCTestCase {
 
         let store = CountdownStore(fileURL: fileURL, now: { self.base })
         XCTAssertThrowsError(try store.add(draft("写不进去", targetOffset: 3_600))) { error in
-            guard case .persistenceFailed = error as? CountdownStoreError else {
-                return XCTFail("Expected persistenceFailed, got \(error)")
+            guard let storeError = error as? CountdownStoreError,
+                  case .persistenceFailed = storeError else {
+                XCTFail("Expected persistenceFailed, got \(error)")
+                return
             }
         }
         XCTAssertTrue(store.events.isEmpty)

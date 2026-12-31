@@ -1,18 +1,22 @@
 import XCTest
 @testable import CountdownCore
 
+/// 2 days, 3 hours, 4 minutes and 5 seconds, written as a literal so the Swift
+/// type checker does not have to solve a long arithmetic expression.
+private let twoDaysThreeHoursFourMinutesFiveSeconds: TimeInterval = 183_845
+
 final class CountdownMathTests: XCTestCase {
     private let base = Date(timeIntervalSince1970: 1_700_000_000)
 
     func testPartsSplitExactDuration() {
-        let target = base.addingTimeInterval(2 * 86_400 + 3 * 3_600 + 4 * 60 + 5)
+        let target = base.addingTimeInterval(twoDaysThreeHoursFourMinutesFiveSeconds)
         let parts = CountdownMath.parts(until: target, from: base)
         XCTAssertFalse(parts.isReached)
         XCTAssertEqual(parts.days, 2)
         XCTAssertEqual(parts.hours, 3)
         XCTAssertEqual(parts.minutes, 4)
         XCTAssertEqual(parts.seconds, 5)
-        XCTAssertEqual(parts.totalSeconds, 2 * 86_400 + 3 * 3_600 + 4 * 60 + 5)
+        XCTAssertEqual(parts.totalSeconds, 183_845)
     }
 
     func testPartialSecondRoundsUpSoCountdownNeverShowsZeroEarly() {
@@ -35,20 +39,20 @@ final class CountdownMathTests: XCTestCase {
     }
 
     func testRemainingReadableStrings() {
-        let withDays = base.addingTimeInterval(2 * 86_400 + 3 * 3_600 + 4 * 60 + 5)
+        let withDays = base.addingTimeInterval(twoDaysThreeHoursFourMinutesFiveSeconds)
         XCTAssertEqual(CountdownMath.remaining(until: withDays, from: base), "2天 03:04:05")
         XCTAssertEqual(CountdownMath.remainingShort(until: withDays, from: base), "2天 03:04")
 
-        let underOneDay = base.addingTimeInterval(3 * 3_600 + 4 * 60 + 5)
+        let underOneDay = base.addingTimeInterval(11_045)
         XCTAssertEqual(CountdownMath.remaining(until: underOneDay, from: base), "03:04:05")
         XCTAssertEqual(CountdownMath.remainingShort(until: underOneDay, from: base), "03:04:05")
 
-        let manyDays = base.addingTimeInterval(400 * 86_400)
+        let manyDays = base.addingTimeInterval(34_560_000)
         XCTAssertEqual(CountdownMath.remaining(until: manyDays, from: base), "400天 00:00:00")
     }
 
     func testElapsedStrings() {
-        let target = base.addingTimeInterval(-(2 * 86_400 + 3 * 3_600 + 4 * 60 + 5))
+        let target = base.addingTimeInterval(-twoDaysThreeHoursFourMinutesFiveSeconds)
         XCTAssertEqual(CountdownMath.elapsed(since: target, now: base), "2天 03:04:05")
         XCTAssertEqual(CountdownMath.elapsedShort(since: target, now: base), "2天 03:04")
 
@@ -216,7 +220,7 @@ final class CountdownOrderingAndMenuBarTests: XCTestCase {
 
         let next = event(
             "这是一个非常长的倒计时名称",
-            offset: 2 * 86_400 + 3 * 3_600 + 4 * 60 + 5,
+            offset: twoDaysThreeHoursFourMinutesFiveSeconds,
             emoji: "🎂"
         )
         let summary = CountdownMenuBar.summary(events: [event("更晚", offset: 900_000), next], now: now)

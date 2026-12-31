@@ -17,3 +17,4 @@ artifacts/
 
 # Local preview / scratch files
 *.local.*
+.tmp/
