@@ -4,14 +4,29 @@
 
 一个只在本机运行的 macOS 14 菜单栏倒计时应用。用 SwiftUI 与 AppKit 编写，不需要账号、不联网、不上传数据。
 
-![倒计时小助手图标](docs/icon.png)
+<p align="center">
+  <img src="docs/icon.png" alt="倒计时小助手图标" width="128">
+</p>
 
 [![CI](https://github.com/bingwenwen05-lab/countdown-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/bingwenwen05-lab/countdown-assistant/actions/workflows/ci.yml)
 ![macOS](https://img.shields.io/badge/macOS-14.0%2B-111111?logo=apple&logoColor=white)
 ![Swift](https://img.shields.io/badge/Swift-5.9%2B-F05138?logo=swift&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-2ea44f)
 
-<!-- SCREENSHOT_PLACEHOLDER -->
+![倒计时小助手界面截图](docs/screenshot.png)
+
+<p align="center">
+  <sub>实际运行截图：由 GitHub Actions 在 macOS 上启动应用后截取，演示数据由 <code>scripts/make_demo_data.py</code> 生成。</sub>
+</p>
+
+<details>
+<summary>查看空状态界面</summary>
+
+<br>
+
+![倒计时小助手空状态](docs/screenshot-empty.png)
+
+</details>
 
 ## 功能
 
@@ -52,7 +67,7 @@
 
 - **macOS 14 Sonoma 或更高版本**（应用部署目标为 macOS 14.0）。
 - 通用架构：同时支持 Apple Silicon 与 Intel Mac。
-- 约 2 MB 的安装包；无第三方运行时依赖。
+- 下载包约 1.1 MB；无第三方运行时依赖。
 
 ### 提醒规则说明
 
@@ -99,10 +114,14 @@ make zip
 ├── scripts/
 │   ├── build-app.sh                  # 构建并组装 .app
 │   ├── verify-app.sh                 # 校验 .app
-│   └── make_icon.py                  # 可复现地生成图标（开发用）
+│   ├── make_icon.py                  # 可复现地生成图标（开发用）
+│   └── make_demo_data.py             # 生成演示数据（CI 截图 / 开发用）
 ├── .github/workflows/ci.yml          # 测试、构建、启动冒烟与 Release 工作流
 ├── Makefile
-└── docs/icon.png
+└── docs/
+    ├── icon.png
+    ├── screenshot.png                # 有数据时的真实运行截图
+    └── screenshot-empty.png          # 空状态真实运行截图
 ```
 
 ### 架构简介
@@ -120,21 +139,22 @@ make zip
 
 ### 测试与 CI
 
-单元测试覆盖倒计时边界（不足一秒向上取整、恰好到点、已过期）、格式化、排序、输入校验、提醒去重/过滤/跳过过期时间、JSON 持久化、数据损坏备份与保存失败处理。
+当前共 32 项 XCTest 单元测试，覆盖倒计时边界（不足一秒向上取整、恰好到点、已过期）、格式化、排序、菜单栏文案与截断、输入校验、提醒去重/过滤/跳过过期时间、JSON 持久化、数据损坏备份与保存失败处理。
 
 CI 工作流在 GitHub Actions 的 **`macos-15`** runner 上执行：
 
-1. `swift test`；
+1. `swift test`（32 项测试）；
 2. `bash scripts/build-app.sh` 构建通用 `.app`；
 3. `bash scripts/verify-app.sh` 校验架构、部署目标（`minos 14.0`）、`LSUIElement`、图标与签名；
-4. 启动 `.app` 做进程存活冒烟测试，并尝试截屏；
-5. 上传 `CountdownAssistant-macOS.zip` 与校验文件。
+4. 启动 `.app` 做进程存活冒烟测试：第一次启动检查空状态；第二次启动前在临时 runner 上写入演示数据，检查有数据时的主卡片与列表，并截取两张真实界面图；
+5. 上传 `CountdownAssistant-macOS.zip`、`.sha256` 校验文件与两张截图。
 
 当推送 `v*` 标签时，会创建对应的 GitHub Release 并附加 zip 包。
 
 > **关于 macOS 14 的兼容性说明**
 >
-> GitHub 已于 2026-11-02 退役 `macos-14` 托管 runner。本项目把最低系统版本固定为 **macOS 14.0**、按 macOS 14 SDK 的 API 可用性编译，并在当前受支持的 macOS runner 上完成构建与测试；但自动化流程无法替代在真实 macOS 14 设备上的运行验证。如果你在 macOS 14 上遇到问题，请提交 Issue 并附上系统版本与复现步骤。
+> GitHub 已于 2026-11-02 退役 `macos-14` 托管 runner。本项目把最低系统版本固定为 **macOS 14.0**，所有用到的 API 都在 macOS 14 可用；当前构建与测试在 GitHub Actions 的 `macos-15`（macOS 15.8、Xcode 16.4）上完成，`verify-app.sh` 还会从 Mach-O load command 确认 `arm64` 与 `x86_64` 两个切片的 `minos` 都是 14.0。  
+> 但自动化流程**无法替代在真实 macOS 14 设备上的运行验证**。如果你在 macOS 14 上遇到问题，请提交 Issue 并附上系统版本与复现步骤。
 
 ### 重新生成图标（可选）
 
@@ -145,6 +165,16 @@ make icon
 ```
 
 会更新 `Resources/AppIcon.icns` 与 `docs/icon.png`。
+
+### 生成演示数据（可选）
+
+`scripts/make_demo_data.py` 默认把演示 JSON 输出到标准输出；只有显式传入 `--output` 时才会写文件，因此不会自动改动真实数据：
+
+```bash
+python3 scripts/make_demo_data.py --output /tmp/countdowns-demo.json
+```
+
+CI 用它为第二次启动截图准备一次性演示数据。
 
 ## 数据与隐私
 
