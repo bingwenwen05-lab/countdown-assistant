@@ -1,0 +1,108 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test, build & smoke test (macOS)
+    # GitHub retired the macos-14 hosted runner on 2026-11-02. The app is built
+    # on a supported runner, but with a macOS 14.0 deployment target and both
+    # arm64 and x86_64 slices.
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          sw_vers
+          swift --version
+          xcodebuild -version
+
+      - name: Run unit tests
+        run: swift test
+
+      - name: Build universal app bundle (macOS 14.0 target)
+        run: bash scripts/build-app.sh
+
+      - name: Verify app bundle
+        run: bash scripts/verify-app.sh dist/CountdownAssistant.app
+
+      - name: Smoke test — launch and screenshot
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          open dist/CountdownAssistant.app
+          sleep 7
+          pgrep -x CountdownAssistant
+          # The runner's display may not allow screen capture; the launch check above is the gate.
+          screencapture -x artifacts/screenshot.png || echo "screencapture unavailable; continuing without a screenshot"
+          pkill -x CountdownAssistant || true
+          sleep 1
+
+      - name: Package app
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          ditto -c -k --keepParent dist/CountdownAssistant.app artifacts/CountdownAssistant-macOS.zip
+          shasum -a 256 artifacts/CountdownAssistant-macOS.zip | tee artifacts/CountdownAssistant-macOS.zip.sha256
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: CountdownAssistant-macOS
+          path: |
+            artifacts/CountdownAssistant-macOS.zip
+            artifacts/CountdownAssistant-macOS.zip.sha256
+            artifacts/screenshot.png
+          if-no-files-found: warn
+          retention-days: 14
+
+  release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: CountdownAssistant-macOS
+          path: artifacts
+
+      - name: Create or update release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          ls -lh artifacts
+          NOTES="面向 macOS 14 Sonoma 及以上的菜单栏倒计时小助手。通用架构（Apple Silicon + Intel），部署目标 macOS 14.0。
+
+          本构建为 ad-hoc 签名，未经过 Apple 公证。首次打开时请在 Finder 中右键点击 App 选择「打开」，或执行：
+          \`xattr -dr com.apple.quarantine /Applications/CountdownAssistant.app\`
+
+          数据只保存在本机，不需要联网。详细说明见仓库 README。"
+          if gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" artifacts/CountdownAssistant-macOS.zip artifacts/CountdownAssistant-macOS.zip.sha256 --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG_NAME" artifacts/CountdownAssistant-macOS.zip artifacts/CountdownAssistant-macOS.zip.sha256 \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "倒计时小助手 $TAG_NAME" \
+              --notes "$NOTES"
+          fi
