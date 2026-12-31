@@ -224,7 +224,7 @@ final class CountdownOrderingAndMenuBarTests: XCTestCase {
             emoji: "🎂"
         )
         let summary = CountdownMenuBar.summary(events: [event("更晚", offset: 900_000), next], now: now)
-        XCTAssertEqual(summary.title, "这是一个… 2天 03:04:05")
+        XCTAssertEqual(summary.title, "这是一个非… 2天 03:04:05")
         XCTAssertEqual(summary.title.components(separatedBy: " ").first?.count, 6)
         XCTAssertTrue(summary.tooltip.contains("这是一个非常长的倒计时名称"))
         XCTAssertTrue(summary.tooltip.contains("2天 03:04:05"))

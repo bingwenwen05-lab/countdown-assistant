@@ -42,10 +42,13 @@ final class NotificationManager: NSObject, CountdownNotificationScheduling, UNUs
             content.sound = .default
             content.threadIdentifier = "countdown"
 
-            let components = Calendar.current.dateComponents(
+            var components = Calendar.current.dateComponents(
                 [.year, .month, .day, .hour, .minute, .second],
                 from: plan.fireDate
             )
+            // Pin the time zone so the reminder fires at the intended instant even if
+            // the user travels to another time zone after scheduling it.
+            components.timeZone = TimeZone.current
             let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
             let request = UNNotificationRequest(identifier: plan.identifier, content: content, trigger: trigger)
             center.add(request) { error in
