@@ -41,14 +41,28 @@ jobs:
       - name: Verify app bundle
         run: bash scripts/verify-app.sh dist/CountdownAssistant.app
 
-      - name: Smoke test — launch and screenshot
+      - name: Smoke test — launch, screenshot, and populated preview
         run: |
           set -euo pipefail
           mkdir -p artifacts
+
+          # First launch: fresh state, so the empty-state onboarding is exercised.
           open dist/CountdownAssistant.app
           sleep 7
           pgrep -x CountdownAssistant
           # The runner's display may not allow screen capture; the launch check above is the gate.
+          screencapture -x artifacts/screenshot-empty.png || echo "screencapture unavailable; continuing without a screenshot"
+          pkill -x CountdownAssistant || true
+          sleep 2
+
+          # Second launch: seed a throwaway data file on the ephemeral runner so the
+          # populated dashboard, hero countdown and list rows are rendered too.
+          DATA_DIR="$HOME/Library/Application Support/CountdownAssistant"
+          mkdir -p "$DATA_DIR"
+          python3 scripts/make_demo_data.py --output "$DATA_DIR/countdowns.json"
+          open dist/CountdownAssistant.app
+          sleep 7
+          pgrep -x CountdownAssistant
           screencapture -x artifacts/screenshot.png || echo "screencapture unavailable; continuing without a screenshot"
           pkill -x CountdownAssistant || true
           sleep 1
@@ -68,6 +82,7 @@ jobs:
             artifacts/CountdownAssistant-macOS.zip
             artifacts/CountdownAssistant-macOS.zip.sha256
             artifacts/screenshot.png
+            artifacts/screenshot-empty.png
           if-no-files-found: warn
           retention-days: 14
 
